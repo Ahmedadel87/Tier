@@ -33,6 +33,7 @@ namespace Lexer
 
             std::expected<Token::Token, Diag::Diagnostic> lex_numeric_literal();
             std::expected<Token::Token, Diag::Diagnostic> lex_identifier();
+            std::expected<Token::Token, Diag::Diagnostic> lex_string(char start_quote);
             std::expected<Token::Token, Diag::Diagnostic> lex_operator();
 
         public:

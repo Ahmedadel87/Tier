@@ -28,7 +28,8 @@ namespace AST
             BinaryExpr,
             UnaryExpr,
             IntegerLiteralExpr,
-            IdentifierExpr
+            IdentifierExpr,
+            StringExpr
         };
 
         Kind kind;
@@ -83,7 +84,16 @@ namespace AST
         Token::Token identifier;
     
         explicit IdentifierExpr(Token::Token& identifier, SourceManager::SourceLocation source_loc)
-            : Expr(Kind::IdentifierExpr, source_loc) , identifier(identifier)
+            : Expr(Kind::IdentifierExpr, source_loc), identifier(identifier)
+        {}
+    };
+
+    struct StringExpr : public Expr
+    {
+        Token::Token string;
+
+        explicit StringExpr(Token::Token& string, SourceManager::SourceLocation source_loc)
+            : Expr(Kind::StringExpr, source_loc), string(string)
         {}
     };
 
@@ -188,6 +198,19 @@ namespace AST
                     for(int i = 0; i < indent; ++i) m_out << "  ";
 
                     m_out << m_source_manager.get_string(identifier_expr->identifier.location);
+
+                    m_out << '\n';
+
+                    return;
+                }
+
+                if(expr->is(AST::Expr::Kind::StringExpr))
+                {
+                    auto* string_expr = static_cast<AST::StringExpr*>(expr);
+                    
+                    for(int i = 0; i < indent; ++i) m_out << "  ";
+
+                    m_out << m_source_manager.get_string(string_expr->string.location);
 
                     m_out << '\n';
 

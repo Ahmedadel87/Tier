@@ -4,6 +4,8 @@
 
 namespace Diag
 {
+    SourceManager::SourceLocation pointer(const SourceManager::SourceLocation& loc);
+
     class DiagnosticBuilder
     {
         private:

@@ -3,15 +3,11 @@
 #include "SymbolTable.hpp"
 #include "MemoryManager.hpp"
 #include "Diagnostics.hpp"
+#include "SemaDiag.hpp"
+#include "SemaTypes.hpp"
 
 namespace Sema
 {
-    struct Block 
-    {   AST::Block* block;
-        std::vector<Block*> inner_blocks;
-        Scope* scope;
-    };
-
     class ScopeBuilder
     {
         private:
@@ -29,25 +25,7 @@ namespace Sema
 
 //------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-            Block* populate_block(AST::Block* block, Scope* previous_scope)
-            {
-                Block* populated_block = arena.make<Block>
-                (
-                    block, 
-                    std::vector<Block*>{},
-                    arena.make<Scope>(ScopeType::Blck, block, previous_scope, source_manager)
-                );
-
-                for(const auto& stmt : block->nodes)
-                {
-                    if(auto inner_block = std::get_if<AST::Block*>(&stmt))
-                    {
-                        populated_block->inner_blocks.push_back(populate_block(*inner_block, populated_block->scope));
-                    }
-                }
-
-                return populated_block;
-            }
+            Block* populate_block(AST::Block* block, Scope* previous_scope);
 
         public:
             ScopeBuilder(AST::Program* program, SourceManager::SourceManager& source_manager) 
@@ -63,19 +41,7 @@ namespace Sema
                 );
             }
             
-            Block* build_scoped_program()
-            {
-                for(const auto& stmt : program->nodes)
-                {
-                    if(auto* block = std::get_if<AST::Block*>(&stmt))
-                    {
-                        populated_program->inner_blocks.push_back(populate_block((*block), program_scope));
-                    }
-                }
-
-                return populated_program;
-            }
-
+            Block* build_scoped_program();
     };
 
     class SemanticAnalysis
@@ -91,112 +57,19 @@ namespace Sema
 
             Diag::DiagnosticEngine& diag_engine;
 
-            void diag(Diag::DiagnosticBuilder diagnostic)
-            {
-                diag_engine.report(diagnostic.build());
-            }
+            void name_resolution(AST::IdentifierExpr* identifier_expr, Scope* scope, SourceManager::SourceLocation begin_loc);
 
-            void name_resolution(AST::IdentifierExpr* identifier_expr, Scope* scope, SourceManager::SourceLocation begin_loc){
-                const auto& identifier_tok = identifier_expr->identifier;
+            void type_resolution(AST::LetDec* let_dec, Scope* scope);
 
-                const auto& identifier = source_manager.get_string(identifier_tok.location);
+            //* for type resolution
+            void expr_analysis(AST::Expr* expr, TypeGroup& expected_type, SourceManager::SourceLocation dec_begin, Scope* scope);
 
-                LookUpResult result = lookup_table.lookup_symbol
-                (
-                    std::string(identifier),
-                    scope, 
-                    begin_loc.offset
-                );
+            //* for name resolution
+            void expr_analysis(AST::Expr* expr, Scope* scope, SourceManager::SourceLocation begin_loc);
 
-                if(result.result == LookupResultType::NotFound || result.result == LookupResultType::ForwardDec){
-                    diag
-                    (
-                        Diag::DiagnosticBuilder{}
-                            .begin_location(begin_loc)
-                            .primary_location(identifier_tok.location)
-                            .id(Diag::DiagnosticID::UnkownVariable)
-                            .severity(Diag::Severity::Error)
-                            .message(Diag::Message{}
-                                .template_id(Diag::DiagnosticID::UnkownVariable)
-                                .add_argument(std::string(identifier))
-                            )
-                            .add_higlight(Diag::Highlight{}
-                                .primary()
-                                .location(identifier_tok.location)
-                                .message
-                                (
-                                    Diag::Message{}
-                                        .template_id(Diag::DiagnosticID::UnkownVariable)
-                                        .add_argument(std::string(identifier))
-                                )
-                            )
-                    );
+            void let_dec_analysis(AST::LetDec* let_dec, Scope* scope);
 
-                    if(result.result == LookupResultType::ForwardDec){
-                        diag
-                        (
-                            Diag::DiagnosticBuilder{}
-                                .begin_location(result.decl->source_loc)
-                                .primary_location(result.decl->source_loc)
-                                .id(Diag::DiagnosticID::FutureDecOnLine)
-                                .severity(Diag::Severity::Note)
-                                .message(Diag::Message{}
-                                    .template_id(Diag::DiagnosticID::FutureDecOnLine)
-                                    .add_argument(std::string(identifier))
-                                    .add_argument(source_manager.get_line_column(result.decl->source_loc).first + 1) //? We add +1 because internally it is 0-based ;)
-                                )
-                                .add_higlight(Diag::Highlight{}
-                                    .secondary()
-                                    .location(result.decl->org_dec->identifier->location)
-                                    //! Check later if a no identifier let dec can reach here
-                                )
-                        );
-                    }
-                }
-            }
-
-            void expr_analysis(AST::Expr* expr, Scope* scope, SourceManager::SourceLocation begin_loc){
-                if(expr->is(AST::Expr::Kind::BinaryExpr)){
-                    auto* binary_expr = static_cast<AST::BinaryExpr*>(expr);
-
-                    expr_analysis(binary_expr->lhs, scope, begin_loc);
-                    expr_analysis(binary_expr->rhs, scope, begin_loc);
-
-                    return;
-                }
-
-                if(expr->is(AST::Expr::Kind::UnaryExpr)){
-                    auto* unary_expr = static_cast<AST::UnaryExpr*>(expr);
-
-                    expr_analysis(unary_expr->expr, scope, begin_loc);
-
-                    return;
-                }
-                
-                if(expr->is(AST::Expr::Kind::IdentifierExpr)){
-                    name_resolution(static_cast<AST::IdentifierExpr*>(expr), scope, begin_loc);
-                }
-            }
-
-            void let_dec_analysis(AST::LetDec* let_dec, Scope* scope){
-                expr_analysis(let_dec->expr, scope, let_dec->source_loc);
-            }
-
-            void block_analysis(Block* scoped_block){
-                uint16_t current_inner_block_index = 0;
-
-                for(const auto& stmt : scoped_block->block->nodes) 
-                {
-                    if(auto let_dec = std::get_if<AST::LetDec*>(&stmt))
-                    {   
-                        let_dec_analysis(*let_dec, scoped_block->scope);
-                    }
-
-                    if(auto block = std::get_if<AST::Block*>(&stmt)){
-                        block_analysis(scoped_block->inner_blocks.at(current_inner_block_index++));
-                    }
-                }
-            }
+            void block_analysis(Block* scoped_block);
             
         public:
             SemanticAnalysis(SourceManager::SourceManager& source_manager, AST::Program* program, Diag::DiagnosticEngine& diag_engine)

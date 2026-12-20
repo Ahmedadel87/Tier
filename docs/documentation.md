@@ -350,7 +350,7 @@ All type groups and types:
 
   they are used when addresses might not be known for the compiler.
   ex:
-  let x: *i32 = heap<i32>(42); // the addresses allocated in the heap is unknown (view heap)
+  let x: *i32 = mem::heap<i32>(2); // the addresses allocated in the heap is unknown (view heap)
   pointers are not invalidated when the object goes invalid, they must destroy themselves.
   ex:
   ptr.drop();
@@ -363,11 +363,11 @@ All type groups and types:
   note pointers have the same syntax as references;
 
   heap:
-  let x: *T = heap<T>(val) / &x = heap<T>(val)
+  let x: *T = mem::heap<T>(size) / &x = mem::heap<T>(size)
 
   heap returns a pointer, the heap must be freed manually.
   ex:
-  free(heap pointer); // note it frees the heap but doesn't drop the ptr.
+  free(pointer); // note it frees the heap but doesn't drop the ptr.
 
 
 # 6.0: Headers:

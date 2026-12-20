@@ -2,6 +2,10 @@
 
 namespace Diag
 {
+    SourceManager::SourceLocation pointer(const SourceManager::SourceLocation& loc){
+        return {loc.offset, 0, loc.file_id};
+    }
+
     DiagnosticBuilder& DiagnosticBuilder::status(DiagnosticStatus status)
     {
         diagnostic.status = status;

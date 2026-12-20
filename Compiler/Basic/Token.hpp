@@ -39,6 +39,11 @@ namespace Token
         I64,
         U64,
 
+        F32,
+        F64,
+
+        STR,
+
         // Special
         EoF,
         Null
@@ -75,6 +80,11 @@ namespace Token
             case TokenType::U32:                return "u32";
             case TokenType::I64:                return "i64";
             case TokenType::U64:                return "u64";
+
+            case TokenType::F32:                return "f32";
+            case TokenType::F64:                return "f64";
+
+            case TokenType::STR:                return "str";
 
             case TokenType::EoF:                return "<EOF>";
             case TokenType::Null:               return "NUll";
@@ -114,6 +124,11 @@ namespace Token
             case TokenType::U32:                return "<u32>";
             case TokenType::I64:                return "<i64>";
             case TokenType::U64:                return "<u64>";
+
+            case TokenType::F32:                return "<f32>";
+            case TokenType::F64:                return "<f64>";
+
+            case TokenType::STR:                return "<str>";
 
             case TokenType::EoF:                return "<EOF>";
             case TokenType::Null:               return "<NUll>";

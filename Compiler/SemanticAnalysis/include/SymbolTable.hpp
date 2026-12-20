@@ -3,41 +3,12 @@
 #include "AST.hpp"
 #include "SemanticAnalysis.hpp"
 #include "MemoryManager.hpp"
+#include "SemaTypes.hpp"
 
 #include <variant>
 
 namespace Sema
 {
-    class Scope;
-    class LookUpTable;
-
-    struct Decl
-    {
-        const Scope* scope;
-        const AST::LetDec* org_dec;
-        SourceManager::SourceLocation source_loc;
-    };
-
-    enum LookupResultType
-    {
-        NotFound,
-        ForwardDec,
-        Found,
-    };
-
-    struct LookUpResult
-    {
-        LookupResultType result;
-        Decl* decl;
-    };
-
-    enum ScopeType
-    {
-        Fn, // func scope
-        Blck, // regular {} scopes
-        Program,
-    };
-
     // assumes top-level scopes paren_scope to be nullptr
     class Scope
     {
@@ -102,7 +73,7 @@ namespace Sema
 
             void fill_lookup_table(Scope* scope) 
             {
-                for(const auto& stmt : scope->get_block()->nodes) 
+                for(const auto& stmt : scope->get_block()->nodes)
                 {
                     if(auto let_dec = std::get_if<AST::LetDec*>(&stmt))
                     {
@@ -114,15 +85,17 @@ namespace Sema
                                 (
                                     scope, 
                                     (*let_dec),  
-                                    (*let_dec)->source_loc)
-                                );
+                                    AST::Type(Token::TokenType::Null, SourceManager::SourceLocation{0,0}),
+                                    (*let_dec)->source_loc
+                                )
+                            );
                     }
                 }
             }
 
             LookUpResult lookup_symbol
             (
-                std::string symbol, 
+                const std::string& symbol, 
                 const Scope* scope, 
                 uint32_t stmt_offset, 
                 LookUpResult closest_find = {LookupResultType::NotFound, nullptr}

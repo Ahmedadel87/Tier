@@ -33,10 +33,13 @@ namespace Diag
         ConsiderInsertingSuchAs,
         ExpectedXBeforeX,
         UnkownVariable,
-        FutureDecOnLine
+        FutureDecOnLine,
+        ConsiderMovingXBeforeX,
+        TypeMismatch,
+        TypeMismatchBetweenX
     };
 
-    constexpr std::array<std::string_view, 14> diagnostic_templates =
+    constexpr std::array<std::string_view, 17> diagnostic_templates =
     {
         "expected %, found %.",
         "expected here after %.",
@@ -51,7 +54,10 @@ namespace Diag
         "consider inserting % such as %.",
         "expected % here before %.",
         "uknown variable %.",
-        "future declaration of % found in the same scope on line %."
+        "future declaration of % found in the same scope on line %.",
+        "consider moving % before %.",
+        "type mismatch.",
+        "expected object of type % but found a type of %."
     };
 
     using DiagnosticArgument = std::variant<

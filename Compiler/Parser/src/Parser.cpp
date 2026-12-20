@@ -17,6 +17,7 @@ using namespace Token;
         previousTok = Tok;
         Tok = peekTok;
         peekTok = *result;
+        log("Advance:" + Token::token_type_name(Tok.type) + " " + std::string(source_manager.get_string(Tok.location)));
         return true;
     }
 
@@ -43,8 +44,9 @@ StmtResult Parser::parse_statement()
         case Let:
             return parse_let_dec();
         default:
+            log(Token::token_type_name(Tok.type));
             log("ERROR: No statement! Advancing!");
-            advance();
+            (void)advance();
     }
 
     return StmtError();
@@ -266,6 +268,16 @@ ExprResult Parser::parse_primary(SourceManager::SourceLocation begin)
         return ExprResult(expr);
     }
 
+    if(Tok.is(TokenType::String))
+    {
+        auto* expr = arena.make<AST::StringExpr>(Tok, Tok.location);
+
+        if(!advance())
+            return ExprError();
+
+        return ExprResult(expr);
+    }
+
     if(Tok.is(TokenType::LPARA))
     {
         if(!advance())
@@ -302,8 +314,10 @@ TypeResult Parser::parse_type(SourceManager::SourceLocation begin_loc)
 {
     auto primitive_types = 
         {   
-            TokenType::I8, TokenType::I16, TokenType::I32, TokenType::I64,
-            TokenType::U8, TokenType::U16, TokenType::U32, TokenType::U64
+            TokenType::I8,  TokenType::I16, TokenType::I32, TokenType::I64,
+            TokenType::U8,  TokenType::U16, TokenType::U32, TokenType::U64,
+            TokenType::F32, TokenType::F64, 
+            TokenType::STR
         };
 
     if(!contain(primitive_types, Tok.type))
@@ -328,7 +342,7 @@ StmtResult Parser::parse_let_dec()
 
     log("Parsing Let Dec.");
 
-    assert(Tok.is(Let) 
+    assert(Tok.is(Let)
             && "expected to start with `let`");
 
     auto let_begin = Tok.location;

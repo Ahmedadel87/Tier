@@ -1,3 +1,4 @@
+
 cmake_minimum_required(VERSION 3.16)
 
 project(Tier LANGUAGES CXX)
@@ -7,8 +8,6 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 set(SOURCES
-    main.cpp
-
     Lexer/src/Lexer.cpp
 
     Support/SourceManager/SourceManager.cpp
@@ -21,6 +20,7 @@ set(SOURCES
     Diagnostic/src/DiagnosticRenderer.cpp
 
     SemanticAnalysis/src/SemanticAnalysis.cpp
+    SemanticAnalysis/src/SemaDiag.cpp
 )
 
 set(HEADERS
@@ -28,13 +28,11 @@ set(HEADERS
 
     Basic/Diagnostic.hpp
     Basic/Diagnostics.hpp
-
     Basic/Token.hpp
 
     Lexer/include/Lexer.hpp
 
     Support/SourceManager/SourceManager.hpp
-
     Support/MemoryManager/MemoryManager.hpp
 
     Parser/include/Parser.hpp
@@ -43,29 +41,38 @@ set(HEADERS
     Diagnostic/include/DiagnosticEngine.hpp
     Diagnostic/include/DiagnosticRenderer.hpp
 
+    SemanticAnalysis/include/SemaDiag.hpp
     SemanticAnalysis/include/SemanticAnalysis.hpp
+    SemanticAnalysis/include/SemaTypes.hpp
     SemanticAnalysis/include/SymbolTable.hpp
+    SemanticAnalysis/include/PrimitiveTypes.hpp
 )
 
-add_executable(tier
+# Shared compiler options
+add_library(tier_options INTERFACE)
+
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(tier_options INTERFACE
+        -fsanitize=address
+        -fno-omit-frame-pointer
+    )
+
+    target_link_options(tier_options INTERFACE
+        -fsanitize=address
+    )
+endif()
+
+# Compiler implementation
+add_library(tier_lib STATIC
     ${SOURCES}
     ${HEADERS}
 )
 
-target_compile_features(tier PRIVATE cxx_std_23)
+target_compile_features(tier_lib PUBLIC cxx_std_23)
 
-target_compile_options(tier PRIVATE
-    -fsanitize=address
-    -fno-omit-frame-pointer
-    $<$<CONFIG:Release>:-O3 -DNDEBUG>
-    $<$<CONFIG:Debug>:-O0 -g>
-)
+target_link_libraries(tier_lib PUBLIC tier_options)
 
-target_link_options(tier PRIVATE
-    -fsanitize=address
-)
-
-target_include_directories(tier PRIVATE
+target_include_directories(tier_lib PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/AST
     ${CMAKE_CURRENT_SOURCE_DIR}/Basic
@@ -76,3 +83,15 @@ target_include_directories(tier PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/Diagnostic/include
     ${CMAKE_CURRENT_SOURCE_DIR}/SemanticAnalysis/include
 )
+
+# Command-line executable
+add_executable(tier main.cpp)
+
+target_link_libraries(tier PRIVATE tier_lib)
+
+# Testing
+include(CTest)
+
+if(BUILD_TESTING)
+    add_subdirectory(tests)
+endif()

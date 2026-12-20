@@ -5,6 +5,7 @@
 #include <unordered_map>
 #include <cctype>
 #include <expected>
+#include <iostream>
 
 static const std::unordered_map<std::string_view, Token::TokenType> keywords
 {
@@ -17,7 +18,13 @@ static const std::unordered_map<std::string_view, Token::TokenType> keywords
     {"u32", Token::TokenType::U32},
     {"i64", Token::TokenType::I64},
     {"u64", Token::TokenType::U64},
+
+    {"f32", Token::TokenType::F32},
+    {"f64", Token::TokenType::F64},
+
+    {"str", Token::TokenType::STR},
 };
+
 
 namespace Lexer
 {    
@@ -141,6 +148,10 @@ namespace Lexer
 		return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
 	}
 
+    bool is_whitespace(char c){
+        return std::isspace(static_cast<unsigned char>(c));
+    }
+
     void Lexer::skip_space()
     {
         while(
@@ -238,6 +249,8 @@ namespace Lexer
             advance();
         }
 
+        //! you see that tokenize_keyword(), it is actually important, lex_identifier() does handle keywords as well.
+        //! future self, do not remove it... AGAIN. it will break everything (no keywords).
         return Token::Token{tokenize_keyword(source_manager.get_string({token_offset, length, file_id})), SourceManager::SourceLocation{token_offset, length, source_manager.get_file(file_id).id}};
     }
 
@@ -246,6 +259,54 @@ namespace Lexer
         Token::Token op_token = {tokenize_operator(current()), SourceManager::SourceLocation{offset, 1, file_id}};
         advance();
         return op_token;  
+    }
+
+    std::expected<Token::Token, Diag::Diagnostic> Lexer::lex_string(char start_quote)
+    {
+        uint32_t token_offset = offset;
+		uint16_t length = 1; //1 because of the starting quote
+
+        advance();
+
+        while(current() != start_quote){
+            if(is_eof())
+            {
+                return std::unexpected
+                (
+                    Diag::DiagnosticBuilder()
+                    .id(Diag::DiagnosticID::Auto)
+                    .severity(Diag::Severity::Error)
+                    .message
+                    (
+                        Diag::Message{}
+                            .template_id(Diag::DiagnosticID::Auto)
+                            .add_argument(start_quote)
+                            .add_argument(current())
+                    ).build()
+                );
+            }
+
+            if(current() == '\\'){
+                length++;
+                advance();
+
+                if(current() == '\'' || current() == '\"'){
+                    length++;
+                    advance();
+                }
+
+                continue; // to not double advance as at the end of the loop it advances again
+            }
+
+            length++;
+            advance();
+        }
+
+        length++; // to account for the closing quote
+
+        advance(); // to start on the next token, since we didnt account for it in the while loop
+
+        return Token::Token{Token::TokenType::String, SourceManager::SourceLocation{token_offset, length, file_id}};
     }
 
     std::expected<Token::Token, Diag::Diagnostic> Lexer::next_token()
@@ -262,11 +323,13 @@ namespace Lexer
         
         if(is_operator(current()))
             return lex_operator();
-
-        if(current())
-
+            
         if(is_valid_ident_char(current()))
             return lex_identifier();
+
+        if(current() == '\'' || current() == '\"')
+            return lex_string(current());
+
 
         Diag::DiagnosticBuilder diagnostic_builder;
 
